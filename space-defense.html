@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>太空防御 · Space Defense</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #f5f6f8;
+    --text: #1a1a1a;
+    --muted: #9aa0a6;
+    --accent: #3b82f6;
+    --danger: #ef4444;
+    --success: #10b981;
+    --warn: #f59e0b;
+    --line: #e5e7eb;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  #wrap {
+    height: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand .logo {
+    width: 34px; height: 34px;
+    flex-shrink: 0;
+  }
+  header h1 {
+    font-size: 22px;
+    letter-spacing: 1px;
+    color: var(--text);
+    font-weight: 800;
+  }
+  .stats {
+    display: flex;
+    gap: 16px;
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  .stats span { color: var(--muted); }
+  .stats b { color: var(--text); font-weight: 700; }
+  #board-wrap {
+    position: relative;
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    min-height: 0;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #pauseBtn {
+    position: absolute;
+    top: 12px; right: 12px;
+    width: 40px; height: 40px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    z-index: 20;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  #pauseBtn.show { display: flex; }
+
+  /* 加载页 */
+  #loading {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+  #loading.hidden { display: none; }
+  #loading .logo {
+    width: 96px; height: 96px;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  #loading .title {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: var(--text);
+  }
+  #loading .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  .progress-wrap {
+    width: 200px;
+    height: 6px;
+    background: var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width .3s ease;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    padding: 24px;
+    background: rgba(255,255,255,.97);
+    z-index: 30;
+    overflow-y: auto;
+  }
+  #overlay.hidden { display: none; }
+  #overlay h2 { font-size: 28px; color: var(--text); }
+  #overlay p { color: var(--muted); font-size: 14px; line-height: 1.7; }
+  #overlay .menu-logo {
+    width: 72px; height: 72px;
+    margin-bottom: 4px;
+  }
+  .btn {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 12px 34px;
+    border-radius: 10px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: transform .08s ease;
+    margin: 3px;
+  }
+  .btn:active { transform: scale(.96); }
+  .btn.secondary {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--line);
+  }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  #overlayBest { color: var(--accent); font-weight: 700; }
+
+  .diff-row { display: flex; gap: 8px; }
+  .diff-btn {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--text);
+    padding: 7px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .diff-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  #achieve-toast {
+    position: absolute;
+    top: 60px; left: 50%;
+    transform: translateX(-50%);
+    background: #1a1a1a;
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 25;
+    opacity: 0;
+    transition: opacity .3s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #achieve-toast.show { opacity: 1; }
+
+  /* 图鉴面板 */
+  #codex {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  #codex.show { display: flex; }
+  #codex header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  #codex header h2 { font-size: 22px; }
+  #codex .close {
+    width: 36px; height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 18px;
+  }
+  .codex-section { margin-bottom: 22px; }
+  .codex-section h3 {
+    font-size: 16px;
+    margin-bottom: 10px;
+    color: var(--text);
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--line);
+  }
+  .codex-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+  .codex-card .icon {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 16px;
+  }
+  .codex-card .info { flex: 1; text-align: left; }
+  .codex-card .info .name { font-weight: 700; font-size: 14px; }
+  .codex-card .info .desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .codex-card .stat {
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+    flex-shrink: 0;
+    text-align: right;
+  }
+  .ach-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    border: 1px solid var(--line);
+  }
+  .ach-item.locked { opacity: 0.45; }
+  .ach-item .ach-name { font-weight: 700; font-size: 13px; }
+  .ach-item .ach-desc { font-size: 12px; color: var(--muted); }
+  .footer-brand {
+    text-align: center;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .back-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--text);
+    text-decoration: none;
+    padding: 5px 10px;
+    border: 1px solid var(--line, #e5e7eb);
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    transition: background .12s ease;
+  }
+  .back-btn:hover { background: var(--panel, #f7f8fa); }
+  .back-btn:active { transform: scale(.96); }
+  footer.design-by {
+    padding: 8px 0 2px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: .5px;
+  }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <header>
+      <div class="brand">
+        <a class="back-btn" href="index.html">← 返回</a>
+        <svg class="logo" viewBox="0 0 240 240" width="34" height="34">
+          <defs>
+            <linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="24" y1="16" x2="216" y2="232">
+              <stop offset="0" stop-color="#33c6ff"/>
+              <stop offset="0.5" stop-color="#0090ff"/>
+              <stop offset="1" stop-color="#0066ff"/>
+            </linearGradient>
+          </defs>
+          <path d="M 200 80 V 76 A 36 36 0 0 0 164 40 H 76 A 36 36 0 0 0 40 76 V 164 A 36 36 0 0 0 76 200 H 164 A 36 36 0 0 0 200 164 V 160" stroke="url(#lg)" stroke-width="32" fill="none"/>
+          <g stroke="#1a1a1a" stroke-width="19" stroke-linecap="round">
+            <path d="M 90 90 V 150"/>
+            <path d="M 150 90 V 150"/>
+            <path d="M 90 120 H 150"/>
+          </g>
+        </svg>
+        <h1>太空防御</h1>
+      </div>
+      <div class="stats">
+        <span>分数 <b id="score">0</b></span>
+        <span>波次 <b id="wave">1</b></span>
+        <span>生命 <b id="lives">3</b></span>
+        <span>护盾 <b id="shield">0</b></span>
+        <span>最佳 <b id="best">0</b></span>
+      </div>
+    </header>
+
+    <div id="board-wrap">
+      <canvas id="game"></canvas>
+      <button id="pauseBtn" title="暂停">⏸</button>
+      <div id="achieve-toast"></div>
+
+      <!-- 加载页 -->
+      <div id="loading">
+        <svg class="logo" viewBox="0 0 240 240" width="96" height="96">
+          <defs>
+            <linearGradient id="lg2" gradientUnits="userSpaceOnUse" x1="24" y1="16" x2="216" y2="232">
+              <stop offset="0" stop-color="#33c6ff"/>
+              <stop offset="0.5" stop-color="#0090ff"/>
+              <stop offset="1" stop-color="#0066ff"/>
+            </linearGradient>
+          </defs>
+          <path d="M 200 80 V 76 A 36 36 0 0 0 164 40 H 76 A 36 36 0 0 0 40 76 V 164 A 36 36 0 0 0 76 200 H 164 A 36 36 0 0 0 200 164 V 160" stroke="url(#lg2)" stroke-width="32" fill="none"/>
+          <g stroke="#1a1a1a" stroke-width="19" stroke-linecap="round">
+            <path d="M 90 90 V 150"/>
+            <path d="M 150 90 V 150"/>
+            <path d="M 90 120 H 150"/>
+          </g>
+        </svg>
+        <div class="title">太空防御</div>
+        <div class="subtitle">SPACE DEFENSE</div>
+        <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      </div>
+
+      <div id="overlay">
+        <svg class="menu-logo" viewBox="0 0 240 240" width="72" height="72">
+          <defs>
+            <linearGradient id="lg3" gradientUnits="userSpaceOnUse" x1="24" y1="16" x2="216" y2="232">
+              <stop offset="0" stop-color="#33c6ff"/>
+              <stop offset="0.5" stop-color="#0090ff"/>
+              <stop offset="1" stop-color="#0066ff"/>
+            </linearGradient>
+          </defs>
+          <path d="M 200 80 V 76 A 36 36 0 0 0 164 40 H 76 A 36 36 0 0 0 40 76 V 164 A 36 36 0 0 0 76 200 H 164 A 36 36 0 0 0 200 164 V 160" stroke="url(#lg3)" stroke-width="32" fill="none"/>
+          <g stroke="#1a1a1a" stroke-width="19" stroke-linecap="round">
+            <path d="M 90 90 V 150"/>
+            <path d="M 150 90 V 150"/>
+            <path d="M 90 120 H 150"/>
+          </g>
+        </svg>
+        <h2>太空防御</h2>
+        <p>驾驶飞船，击退入侵者！<br>左右移动 · 自动射击 · 拾取道具 · 击败 BOSS</p>
+        <div class="diff-row" id="diffRow">
+          <button class="diff-btn" data-diff="easy">简单</button>
+          <button class="diff-btn active" data-diff="normal">普通</button>
+          <button class="diff-btn" data-diff="hard">困难</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="startBtn">开始游戏</button>
+          <button class="btn secondary" id="codexBtn">图鉴</button>
+        </div>
+        <p style="font-size:13px">键盘 ← → 移动 · P 暂停 · 手机左右拖动</p>
+        <p id="overlayBest"></p>
+      </div>
+
+      <!-- 图鉴面板 -->
+      <div id="codex">
+        <header>
+          <h2>图鉴</h2>
+          <button class="close" id="codexClose">✕</button>
+        </header>
+        <div class="codex-section">
+          <h3>敌人图鉴</h3>
+          <div id="enemyCodex"></div>
+        </div>
+        <div class="codex-section">
+          <h3>武器图鉴</h3>
+          <div id="weaponCodex"></div>
+        </div>
+        <div class="codex-section">
+          <h3>道具图鉴</h3>
+          <div id="powerupCodex"></div>
+        </div>
+        <div class="codex-section">
+          <h3>成就</h3>
+          <div id="achCodex"></div>
+        </div>
+        <div class="footer-brand">SPACE DEFENSE · HC 出品</div>
+      </div>
+    </div>
+    <footer class="design-by">Design by Gao engineer</footer>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('board-wrap');
+  const overlay = document.getElementById('overlay');
+  const loading = document.getElementById('loading');
+  const progressBar = document.getElementById('progressBar');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const achieveToast = document.getElementById('achieve-toast');
+  const codex = document.getElementById('codex');
+  const scoreEl = document.getElementById('score');
+  const waveEl = document.getElementById('wave');
+  const livesEl = document.getElementById('lives');
+  const shieldEl = document.getElementById('shield');
+  const bestEl = document.getElementById('best');
+  const overlayBestEl = document.getElementById('overlayBest');
+  const startBtn = document.getElementById('startBtn');
+  const codexBtn = document.getElementById('codexBtn');
+  const codexClose = document.getElementById('codexClose');
+  const diffRow = document.getElementById('diffRow');
+
+  const BEST_KEY = 'space_defense_best';
+  const ACH_KEY = 'space_defense_achievements';
+
+  // ==================== 音效系统（Web Audio 合成） ====================
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  // 音效数据表：每种音效是 [频率, 时长, 类型, 音量] 序列
+  const SOUND_DATA = {
+    shoot: {
+      type: 'blip',
+      params: { freq: 880, endFreq: 220, duration: 0.08, volume: 0.15, wave: 'square' },
+      desc: '射击音效',
+    },
+    hit: {
+      type: 'blip',
+      params: { freq: 200, endFreq: 100, duration: 0.06, volume: 0.2, wave: 'triangle' },
+      desc: '命中音效',
+    },
+    explode: {
+      type: 'noise',
+      params: { duration: 0.25, volume: 0.3, lowpass: 800 },
+      desc: '爆炸音效',
+    },
+    bossExplode: {
+      type: 'noise',
+      params: { duration: 0.6, volume: 0.5, lowpass: 500 },
+      desc: 'BOSS 爆炸音效',
+    },
+    powerup: {
+      type: 'blip',
+      params: { freq: 500, endFreq: 1000, duration: 0.15, volume: 0.25, wave: 'sine' },
+      desc: '道具拾取音效',
+    },
+    hurt: {
+      type: 'blip',
+      params: { freq: 150, endFreq: 60, duration: 0.3, volume: 0.3, wave: 'sawtooth' },
+      desc: '受伤音效',
+    },
+    wave: {
+      type: 'blip',
+      params: { freq: 400, endFreq: 800, duration: 0.3, volume: 0.2, wave: 'sine' },
+      desc: '波次开始音效',
+    },
+    achievement: {
+      type: 'melody',
+      params: { notes: [523, 659, 784, 1047], duration: 0.5, volume: 0.2 },
+      desc: '成就解锁音效',
+    },
+    gameover: {
+      type: 'melody',
+      params: { notes: [392, 349, 311, 261], duration: 0.8, volume: 0.25 },
+      desc: '游戏结束音效',
+    },
+  };
+
+  function playSound(name) {
+    try {
+      const ac = ensureAudio();
+      const sd = SOUND_DATA[name];
+      if (!sd) return;
+      const t = ac.currentTime;
+      const p = sd.params;
+      if (sd.type === 'blip') {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = p.wave || 'square';
+        osc.frequency.setValueAtTime(p.freq, t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(1, p.endFreq || p.freq), t + p.duration);
+        gain.gain.setValueAtTime(p.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + p.duration);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + p.duration);
+      } else if (sd.type === 'noise') {
+        const buf = ac.createBuffer(1, ac.sampleRate * p.duration, ac.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const filter = ac.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(p.lowpass || 1000, t);
+        filter.frequency.exponentialRampToValueAtTime(100, t + p.duration);
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(p.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + p.duration);
+        src.connect(filter).connect(gain).connect(ac.destination);
+        src.start(t);
+      } else if (sd.type === 'melody') {
+        p.notes.forEach((freq, i) => {
+          const start = t + i * (p.duration / p.notes.length);
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(p.volume, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + p.duration / p.notes.length);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(start);
+          osc.stop(start + p.duration / p.notes.length);
+        });
+      }
+    } catch (e) { /* 静默降级：无音频环境时忽略 */ }
+  }
+
+  // ==================== SVG 精化贴图 ====================
+  // 星空背景（SVG 数据，用于游戏背景）
+  const STARFIELD_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" width="800" height="900">
+    <rect width="800" height="900" fill="#f5f6f8"/>
+    <g fill="#cbd5e1">
+      <circle cx="50" cy="40" r="1.5"/><circle cx="120" cy="80" r="1"/><circle cx="200" cy="30" r="2"/>
+      <circle cx="280" cy="90" r="1"/><circle cx="350" cy="45" r="1.5"/><circle cx="430" cy="75" r="1"/>
+      <circle cx="500" cy="35" r="2"/><circle cx="580" cy="85" r="1"/><circle cx="650" cy="40" r="1.5"/>
+      <circle cx="720" cy="70" r="1"/><circle cx="760" cy="30" r="2"/><circle cx="90" cy="130" r="1"/>
+      <circle cx="170" cy="160" r="1.5"/><circle cx="260" cy="140" r="1"/><circle cx="340" cy="170" r="2"/>
+      <circle cx="420" cy="130" r="1"/><circle cx="510" cy="160" r="1.5"/><circle cx="600" cy="140" r="1"/>
+      <circle cx="680" cy="170" r="2"/><circle cx="740" cy="130" r="1"/><circle cx="60" cy="210" r="1.5"/>
+      <circle cx="150" cy="230" r="1"/><circle cx="230" cy="250" r="2"/><circle cx="310" cy="220" r="1"/>
+      <circle cx="400" cy="240" r="1.5"/><circle cx="490" cy="210" r="1"/><circle cx="570" cy="250" r="2"/>
+      <circle cx="660" cy="220" r="1"/><circle cx="730" cy="240" r="1.5"/><circle cx="80" cy="300" r="1"/>
+      <circle cx="180" cy="330" r="2"/><circle cx="270" cy="310" r="1"/><circle cx="360" cy="340" r="1.5"/>
+      <circle cx="450" cy="320" r="1"/><circle cx="540" cy="350" r="2"/><circle cx="630" cy="310" r="1"/>
+      <circle cx="710" cy="330" r="1.5"/><circle cx="100" cy="400" r="1"/><circle cx="200" cy="430" r="1.5"/>
+      <circle cx="300" cy="410" r="2"/><circle cx="390" cy="440" r="1"/><circle cx="480" cy="420" r="1.5"/>
+      <circle cx="570" cy="440" r="1"/><circle cx="670" cy="410" r="2"/><circle cx="750" cy="430" r="1"/>
+      <circle cx="130" cy="500" r="1.5"/><circle cx="230" cy="530" r="1"/><circle cx="320" cy="510" r="2"/>
+      <circle cx="410" cy="540" r="1"/><circle cx="500" cy="520" r="1.5"/><circle cx="600" cy="540" r="1"/>
+      <circle cx="690" cy="510" r="2"/><circle cx="760" cy="530" r="1.5"/>
+    </g>
+  </svg>`;
+
+  // 飞船 SVG（精化版，带细节）
+  const SHIP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32" width="40" height="32">
+    <path d="M20 2 L36 28 L20 22 L4 28 Z" fill="#3b82f6" stroke="#2563eb" stroke-width="1.5"/>
+    <rect x="16" y="8" width="8" height="8" rx="2" fill="#93c5fd"/>
+    <path d="M20 26 L20 30" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+
+  // 敌人 SVG 模板（按类型生成）
+  function enemySVG(color, type) {
+    const shapes = {
+      scout: '<path d="M20 4 L34 14 L34 26 L20 30 L6 26 L6 14 Z"',
+      grunt: '<rect x="8" y="6" width="24" height="22" rx="4"',
+      sniper: '<path d="M20 4 L30 12 L30 28 L20 30 L10 28 L10 12 Z"',
+      elite: '<rect x="6" y="4" width="28" height="26" rx="6"',
+      dasher: '<path d="M20 2 L34 16 L20 30 L6 16 Z"',
+      tank: '<rect x="4" y="8" width="32" height="20" rx="3"',
+      swarm: '<circle cx="20" cy="16" r="13"',
+      miniboss: '<rect x="4" y="2" width="32" height="28" rx="8"',
+      phantom: '<path d="M20 2 L32 10 L32 26 L20 30 L8 26 L8 10 Z"',
+      guardian: '<rect x="6" y="2" width="28" height="28" rx="8"',
+      bomber: '<path d="M6 8 L20 4 L34 8 L30 26 L10 26 Z"',
+      infiltrator: '<path d="M20 2 L32 16 L20 30 L8 16 Z"',
+      juggernaut: '<rect x="2" y="6" width="36" height="22" rx="4"',
+      wisp: '<circle cx="20" cy="16" r="11"',
+      reaper: '<path d="M8 2 L32 2 L28 14 L32 30 L8 30 L12 14 Z"',
+      leviathan: '<rect x="2" y="2" width="36" height="30" rx="6"',
+    };
+    const shape = shapes[type] || shapes.scout;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32" width="40" height="32">${shape} fill="${color}" stroke="#00000020" stroke-width="1.5"/><circle cx="20" cy="16" r="4" fill="#ffffff60"/></svg>`;
+  }
+
+  // 道具 SVG
+  function powerupSVG(color, label) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="11" fill="${color}" stroke="#00000020" stroke-width="1"/><text x="12" y="16" font-family="sans-serif" font-size="12" font-weight="bold" fill="#fff" text-anchor="middle">${label}</text></svg>`;
+  }
+
+  // 预加载 SVG 到 Image 对象
+  const IMAGES = {};
+  function loadSVG(key, svgStr) {
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    IMAGES[key] = img;
+    return img;
+  }
+  function preloadAssets() {
+    loadSVG('starfield', STARFIELD_SVG);
+    loadSVG('ship', SHIP_SVG);
+    for (const id of Object.keys(ENEMY_TYPES)) {
+      loadSVG('enemy_' + id, enemySVG(ENEMY_TYPES[id].color, id));
+    }
+    for (const id of Object.keys(POWERUP_TYPES)) {
+      loadSVG('powerup_' + id, powerupSVG(POWERUP_TYPES[id].color, POWERUP_TYPES[id].label));
+    }
+  }
+
+  // ==================== 游戏内容数据 ====================
+  const ENEMY_TYPES = {
+    scout:    { id:'scout',    name:'侦察兵', color:'#ef4444', hp:1, speed:1.3, score:10,  behavior:'sway',  desc:'外星舰队最基础的入侵单位，成群结队，左右摇摆推进。它们从不知疲倦，只知道向前。' },
+    grunt:    { id:'grunt',    name:'突击兵', color:'#f97316', hp:2, speed:1.0, score:20,  behavior:'march', desc:'皮糙肉厚的步兵，是入侵舰队的中坚力量，稳步下压，用数量淹没防线。' },
+    sniper:   { id:'sniper',   name:'狙击手', color:'#f59e0b', hp:1, speed:0.7, score:30,  behavior:'aim',   desc:'移动缓慢但致命，会持续瞄准你的飞船发射精准弹幕，是远程威胁。' },
+    elite:    { id:'elite',    name:'精英卫兵', color:'#8b5cf6', hp:3, speed:0.8, score:40, behavior:'march', desc:'身披重甲的精英战士，三格血量，只有集中火力才能击穿它的防御。' },
+    dasher:   { id:'dasher',   name:'俯冲者', color:'#06b6d4', hp:2, speed:2.0, score:50,  behavior:'dive',  desc:'高速俯冲的突击单位，一旦锁定你的位置就会全速扑下，反应稍慢就会被撞上。' },
+    tank:     { id:'tank',     name:'重装坦克', color:'#64748b', hp:5, speed:0.4, score:80, behavior:'march', desc:'五格血量的移动堡垒，行动迟缓但几乎无法阻挡，是防线上的噩梦。' },
+    swarm:    { id:'swarm',    name:'蜂群', color:'#ec4899', hp:1, speed:1.8, score:15,  behavior:'sway',  desc:'高速蜂群，单只脆弱但数量众多，铺天盖地涌来时防不胜防。' },
+    miniboss: { id:'miniboss', name:'小头目', color:'#dc2626', hp:8, speed:0.5, score:150, behavior:'aim',   desc:'精英舰队的小型指挥官，血厚且会精准瞄准，是普通波次的终极威胁。' },
+    phantom:  { id:'phantom',  name:'幻影战机', color:'#a855f7', hp:2, speed:1.5, score:60,  behavior:'dive',  desc:'能以幻影般的身法高速俯冲，轨迹难以预测，是精英舰队的新型突袭单位。' },
+    guardian: { id:'guardian', name:'守护者', color:'#0ea5e9', hp:4, speed:0.6, score:70,  behavior:'march', desc:'四格血量的重型守卫，专门为保护舰队核心而生，异常坚韧。' },
+    bomber:   { id:'bomber',   name:'轰炸机', color:'#f43f5e', hp:3, speed:0.9, score:90,  behavior:'aim',   desc:'携带重型弹药的轰炸单位，命中率极高，务必优先击落。' },
+    infiltrator:{ id:'infiltrator', name:'渗透者', color:'#22c55e', hp:2, speed:1.6, score:55, behavior:'sway', desc:'擅长潜入防线薄弱处的侦察单位，速度奇快，神出鬼没。' },
+    juggernaut:{ id:'juggernaut', name:'巨无霸', color:'#92400e', hp:7, speed:0.3, score:120, behavior:'march', desc:'七格血量的终极地面单位，几乎是移动的要塞，需要重火力持续轰击。' },
+    wisp:     { id:'wisp',     name:'幽光', color:'#c084fc', hp:1, speed:1.1, score:25,  behavior:'sway',  desc:'漂浮不定的光点状单位，轨迹飘忽，擅长干扰你的瞄准。' },
+    reaper:   { id:'reaper',   name:'收割者', color:'#dc2626', hp:6, speed:0.7, score:110, behavior:'aim',   desc:'精英舰队的处刑者，六格血量，攻击精准而致命，是舰队的中级指挥官。' },
+    leviathan:{ id:'leviathan', name:'利维坦', color:'#0f766e', hp:9, speed:0.35, score:200, behavior:'march', desc:'传说中的巨型生物战舰，九格血量，是整个入侵舰队的最强常规单位。' },
+  };
+
+  const WEAPON_TYPES = {
+    blaster: { id:'blaster', name:'连射枪', color:'#1a1a1a', damage:1, fireRate:260, desc:'人类舰队的标准制式武器，射速均衡，弹道稳定，是每个驾驶员的第一把枪。', label:'基础' },
+    spread:  { id:'spread',  name:'散射炮', color:'#3b82f6', damage:1, fireRate:420, desc:'三向散射，覆盖面积大，适合清理成群的轻型目标。', label:'范围' },
+    laser:   { id:'laser',   name:'激光炮', color:'#8b5cf6', damage:2, fireRate:500, desc:'高能聚焦激光，双倍伤害，射速较慢但穿透力强。', label:'重击' },
+    plasma:  { id:'plasma',  name:'等离子炮', color:'#10b981', damage:3, fireRate:650, desc:'超高能等离子弹，三倍伤害，一击必杀绝大多数杂兵。', label:'毁灭' },
+    railgun: { id:'railgun', name:'电磁炮', color:'#ef4444', damage:5, fireRate:900, desc:'贯穿性电磁巨炮，五倍伤害，专为击穿重甲与 BOSS 而生。', label:'贯穿' },
+    rapid:   { id:'rapid',   name:'速射枪', color:'#f59e0b', damage:1, fireRate:120, desc:'极限速射，火力压制，用弹幕密度淹没一切来犯之敌。', label:'压制' },
+    vortex:  { id:'vortex',  name:'漩涡炮', color:'#6366f1', damage:2, fireRate:400, desc:'发射旋转能量弹，命中后产生涡流波及周围敌人。', label:'溅射' },
+    nova:    { id:'nova',    name:'新星炮', color:'#ec4899', damage:4, fireRate:750, desc:'蓄能后释放新星爆发，四倍伤害，是舰队最新的黑科技武器。', label:'爆发' },
+  };
+  const WEAPON_ORDER = ['blaster', 'spread', 'laser', 'plasma', 'railgun', 'rapid', 'vortex', 'nova'];
+
+  const POWERUP_TYPES = {
+    weapon: { id:'weapon', name:'武器升级', color:'#3b82f6', label:'W', desc:'切换为下一级武器' },
+    life:   { id:'life',   name:'生命+1', color:'#10b981', label:'+', desc:'恢复一格生命（上限5）' },
+    shield: { id:'shield', name:'护盾', color:'#06b6d4', label:'S', desc:'获得一层护盾，抵挡一次伤害' },
+    bomb:   { id:'bomb',   name:'炸弹', color:'#f59e0b', label:'B', desc:'清除全场敌人与敌方子弹' },
+  };
+
+  const ACHIEVEMENTS = [
+    { key:'first_blood', name:'初次击落', desc:'击落第一个敌人' },
+    { key:'kills_10', name:'清道夫', desc:'单局击落 10 个敌人' },
+    { key:'kills_30', name:'粉碎者', desc:'单局击落 30 个敌人' },
+    { key:'kills_50', name:'屠夫', desc:'单局击落 50 个敌人' },
+    { key:'kills_100', name:'死神', desc:'单局击落 100 个敌人' },
+    { key:'boss_1', name:'屠龙者', desc:'击败第一个 BOSS' },
+    { key:'boss_3', name:'猎龙大师', desc:'击败 3 个 BOSS' },
+    { key:'wave_5', name:'幸存者', desc:'生存到第 5 波' },
+    { key:'wave_10', name:'老兵', desc:'生存到第 10 波' },
+    { key:'wave_15', name:'传奇', desc:'生存到第 15 波' },
+    { key:'wave_20', name:'不朽', desc:'生存到第 20 波' },
+    { key:'score_500', name:'五百高手', desc:'单局得分 500' },
+    { key:'score_1000', name:'千分高手', desc:'单局得分 1000' },
+    { key:'score_2000', name:'两千大师', desc:'单局得分 2000' },
+    { key:'score_5000', name:'五千宗师', desc:'单局得分 5000' },
+    { key:'shield_3', name:'铁壁', desc:'同时拥有 3 层护盾' },
+    { key:'all_weapons', name:'军火库', desc:'在一局中集齐全部武器' },
+    { key:'no_damage', name:'无伤通关', desc:'满血通关第 3 波' },
+    { key:'perfect_boss', name:'无伤屠龙', desc:'无伤击败一个 BOSS' },
+    { key:'bomb_clear', name:'清场专家', desc:'用一颗炸弹清除 5 个以上敌人' },
+    { key:'rapid_kill', name:'连杀', desc:'3 秒内连续击落 5 个敌人' },
+    { key:'hard_mode', name:'挑战者', desc:'在困难难度下通关第 5 波' },
+    { key:'weapon_nova', name:'新星到手', desc:'获得新星炮' },
+    { key:'kill_tank', name:'拆弹专家', desc:'击落一个重装坦克' },
+    { key:'kill_leviathan', name:'深海猎手', desc:'击落一个利维坦' },
+    { key:'survive_min_hp', name:'绝地求生', desc:'生命值只剩 1 时存活 30 秒' },
+    { key:'combo_double', name:'双杀', desc:'一发子弹同时击落 2 个敌人' },
+    { key:'ten_waves_easy', name:'热身完毕', desc:'简单难度通关第 10 波' },
+    { key:'collect_10', name:'收藏家', desc:'单局收集 10 个道具' },
+    { key:'full_upgrade', name:'全副武装', desc:'一局内将武器升级到最高级' },
+  ];
+
+  // 波次配置表：手写 20 波完整关卡数据
+  const WAVE_TABLE = {
+    1:  { name:'首战告急',   story:'外星舰队的第一批侦察兵已经逼近地球轨道。作为舰队的最后防线，你必须守住这片星域。', enemies:{ scout:12 } },
+    2:  { name:'步兵压境',   story:'侦察兵之后，更结实的突击兵开始登陆。它们的装甲更厚，数量更多。', enemies:{ scout:10, grunt:6 } },
+    3:  { name:'暗处的枪口', story:'敌方狙击手已就位，它们会瞄准你的飞船。注意走位，别被锁定。', enemies:{ grunt:10, sniper:4 } },
+    4:  { name:'精英登场',   story:'精英卫兵出现在战场上，它们的三层装甲需要集中火力才能击穿。', enemies:{ scout:8, elite:4, sniper:3 } },
+    5:  { name:'头目降临',   story:'警报！敌方舰队的小头目亲自出马。这是你遇到的第一个真正的考验。', boss:'miniboss' },
+    6:  { name:'俯冲突袭',   story:'俯冲者加入了战斗，它们会高速扑向你，反应要快。', enemies:{ dasher:8, grunt:8 } },
+    7:  { name:'铁三角',     story:'精英、狙击手、侦察兵组成铁三角阵型，协同推进。', enemies:{ elite:8, sniper:5, scout:6 } },
+    8:  { name:'钢铁洪流',   story:'重装坦克出现了，五层装甲几乎无法阻挡。用你最强的武器轰击它。', enemies:{ tank:3, grunt:8 } },
+    9:  { name:'蜂群来袭',   story:'铺天盖地的蜂群涌来，数量压制是你最大的威胁。', enemies:{ swarm:15, dasher:5 } },
+    10: { name:'巨兽苏醒',   story:'一只沉睡的重装巨兽被唤醒，它比之前所有的敌人都更强大。', boss:'tank' },
+    11: { name:'幻影之影',   story:'幻影战机加入战场，它们的俯冲轨迹难以预测。', enemies:{ phantom:6, grunt:8, sniper:3 } },
+    12: { name:'守护壁垒',   story:'守护者组成防御壁垒，掩护后方的精英舰队。先击破它们。', enemies:{ guardian:5, elite:6 } },
+    13: { name:'轰炸编队',   story:'轰炸机编队进入射程，它们会精准打击你的位置，务必优先击落。', enemies:{ bomber:6, swarm:8, sniper:4 } },
+    14: { name:'渗透危机',   story:'渗透者从侧翼高速突入，它们神出鬼没，注意防线薄弱处。', enemies:{ infiltrator:8, dasher:6 } },
+    15: { name:'收割者',     story:'精英舰队的处刑者——收割者降临，它是中级指挥官，攻击精准而致命。', boss:'miniboss' },
+    16: { name:'巨无霸',     story:'巨无霸出现了，七层装甲的移动要塞，需要持续的重火力轰击。', enemies:{ juggernaut:3, guardian:4, grunt:6 } },
+    17: { name:'幽光扰心',   story:'幽光单位漂浮不定，它们的轨迹会严重干扰你的瞄准。', enemies:{ wisp:12, phantom:4, sniper:3 } },
+    18: { name:'混合舰队',   story:'敌方舰队倾巢而出，多种单位混合编队，这是全面战争。', enemies:{ elite:8, swarm:10, tank:3, dasher:5 } },
+    19: { name:'终极防线',   story:'利维坦——传说中的巨型生物战舰即将抵达。这是最后的常规防线。', enemies:{ leviathan:2, bomber:5, guardian:4 } },
+    20: { name:'最终审判',   story:'入侵舰队的最强指挥官亲自出战。击败它，保卫人类最后的星域。', boss:'tank' },
+  };
+
+  // ==================== 状态 ====================
+  const STATE = { MENU: 0, PLAYING: 1, PAUSED: 2, OVER: 3 };
+  let state = STATE.MENU;
+  let difficulty = 'normal';
+
+  let W = 0, H = 0, DPR = 1;
+  let score = 0, lives = 3, shield = 0, wave = 1;
+  let best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+  let achievements = JSON.parse(localStorage.getItem(ACH_KEY) || '{}');
+  let killsThisGame = 0;
+  let weaponsSeen = { blaster: true };
+
+  const DIFF = {
+    easy:   { hpMul: 0.7, speedMul: 0.8, fireMul: 0.7, bossHpMul: 0.7 },
+    normal: { hpMul: 1.0, speedMul: 1.0, fireMul: 1.0, bossHpMul: 1.0 },
+    hard:   { hpMul: 1.4, speedMul: 1.25, fireMul: 1.4, bossHpMul: 1.4 },
+  };
+
+  const ship = { x: 0, y: 0, w: 0, h: 0, invincible: 0 };
+  let bullets = [], enemies = [], enemyBullets = [], powerups = [], particles = [];
+  let boss = null, shake = 0;
+  let weapon = 'blaster', shootCooldown = 0;
+  let shipVX = 0;  // 键盘移动的横向速度（平滑加速/减速用）
+
+  // ==================== 突发事件系统 ====================
+  // 每 30 秒触发一次，持续 5 秒
+  const EVENT_INTERVAL = 30000;   // 30 秒
+  const EVENT_DURATION = 5000;    // 5 秒
+  const EVENTS = {
+    meteor:    { id:'meteor',    name:'流星雨',   icon:'☄️', color:'#ef4444', desc:'密集陨石从天而降，避开它们！', good:false },
+    firepower: { id:'firepower', name:'火力全开', icon:'🔥', color:'#f59e0b', desc:'射速翻倍，尽情倾泻火力！', good:true },
+    shield:    { id:'shield',    name:'护盾力场', icon:'🛡️', color:'#06b6d4', desc:'5 秒无敌，放心输出！', good:true },
+    double:    { id:'double',    name:'双倍积分', icon:'✖️2', color:'#10b981', desc:'所有得分翻倍！', good:true },
+    frenzy:    { id:'frenzy',    name:'敌人狂暴', icon:'😈', color:'#dc2626', desc:'敌人移动速度翻倍，小心！', good:false },
+    slowmo:    { id:'slowmo',    name:'时间减速', icon:'⏱️', color:'#8b5cf6', desc:'敌人速度减半，趁机反攻！', good:true },
+    vortex:    { id:'vortex',    name:'黑洞引力', icon:'🕳️', color:'#6366f1', desc:'敌人被吸向屏幕中央，聚集起来！', good:false },
+  };
+  const EVENT_IDS = Object.keys(EVENTS);
+  let eventTimer = EVENT_INTERVAL;   // 距离下次事件的倒计时
+  let activeEvent = null;            // 当前激活的事件
+  let eventTimeLeft = 0;             // 当前事件剩余时间
+  let meteors = [];                  // 流星雨实体
+  let eventScoreMul = 1;             // 事件得分倍率
+
+  function triggerEvent() {
+    const id = EVENT_IDS[Math.floor(Math.random() * EVENT_IDS.length)];
+    activeEvent = EVENTS[id];
+    eventTimeLeft = EVENT_DURATION;
+    showToast(activeEvent.icon + ' ' + activeEvent.name + '！' + activeEvent.desc);
+    if (id === 'meteor') {
+      // 初始化流星雨
+      meteors = [];
+      for (let i = 0; i < 6; i++) {
+        meteors.push({ x: Math.random() * W, y: -20 - Math.random() * 200, vy: 3 + Math.random() * 3, r: 6 + Math.random() * 6 });
+      }
+    }
+  }
+
+  function endEvent() {
+    activeEvent = null;
+    eventTimeLeft = 0;
+    meteors = [];
+  }
+
+  // ==================== 工具 ====================
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function resize() {
+    const rect = wrap.getBoundingClientRect();
+    DPR = window.devicePixelRatio || 1;
+    W = rect.width;
+    H = rect.height;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ship.w = Math.max(40, W * 0.09);
+    ship.h = ship.w * 0.8;
+    ship.y = H - ship.h - 20;
+    ship.x = (W - ship.w) / 2;
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    waveEl.textContent = wave;
+    livesEl.textContent = lives;
+    shieldEl.textContent = shield;
+  }
+
+  function showToast(text) {
+    achieveToast.textContent = text;
+    achieveToast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => achieveToast.classList.remove('show'), 2200);
+  }
+
+  function unlockAchievement(key) {
+    if (achievements[key]) return;
+    achievements[key] = true;
+    localStorage.setItem(ACH_KEY, JSON.stringify(achievements));
+    const a = ACHIEVEMENTS.find(x => x.key === key);
+    if (a) { showToast('🏆 ' + a.name); playSound('achievement'); }
+  }
+
+  function spawnParticles(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = Math.random() * 3.5 + 1;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color, r: Math.random() * 3 + 1 });
+    }
+  }
+
+  // ==================== 敌人 ====================
+  function makeEnemy(typeId, x, y, ew, eh) {
+    const t = ENEMY_TYPES[typeId];
+    const d = DIFF[difficulty];
+    return {
+      x, y, w: ew, h: eh, typeId,
+      hp: Math.max(1, Math.round(t.hp * d.hpMul)),
+      maxHp: Math.max(1, Math.round(t.hp * d.hpMul)),
+      speed: t.speed * d.speedMul,
+      dir: 1,
+      shootTimer: Math.random() * 2000 + 500,
+      phase: Math.random() * Math.PI * 2,
+      diveTarget: null,
+    };
+  }
+
+  function waveConfig(waveNum) {
+    const cfg = { enemies: [], bossType: null, name: '', story: '' };
+    let entry = WAVE_TABLE[waveNum];
+    if (!entry) {
+      cfg.name = '无尽波次';
+      cfg.story = '敌人还在源源不断地涌来，坚持住！';
+      const w = waveNum;
+      const add = (type, count) => { for (let i = 0; i < count; i++) cfg.enemies.push(type); };
+      add('elite', Math.min(12, 4 + Math.floor(w / 2)));
+      add('sniper', Math.min(10, 3 + Math.floor(w / 3)));
+      add('swarm', Math.min(24, 8 + w));
+      add('tank', Math.min(5, Math.floor(w / 4)));
+      add('dasher', Math.min(10, Math.floor(w / 2)));
+      add('phantom', Math.min(8, Math.floor(w / 3)));
+      return cfg;
+    }
+    cfg.name = entry.name;
+    cfg.story = entry.story;
+    if (entry.boss) {
+      cfg.bossType = entry.boss;
+    } else {
+      for (const [type, count] of Object.entries(entry.enemies)) {
+        for (let i = 0; i < count; i++) cfg.enemies.push(type);
+      }
+    }
+    return cfg;
+  }
+
+  function spawnWave() {
+    enemies = [];
+    boss = null;
+    const cfg = waveConfig(wave);
+    if (cfg.name) showToast('第 ' + wave + ' 波 · ' + cfg.name);
+    if (wave > 1) playSound('wave');
+
+    if (cfg.bossType) {
+      const bt = cfg.bossType === 'tank' ? '重装巨兽' : '精英头目';
+      const baseHp = cfg.bossType === 'tank' ? 50 : 30;
+      boss = {
+        x: W / 2 - 55, y: 60, w: 110, h: 64,
+        hp: Math.round(baseHp * DIFF[difficulty].bossHpMul * (wave / 5)),
+        maxHp: Math.round(baseHp * DIFF[difficulty].bossHpMul * (wave / 5)),
+        dir: 1, attackTimer: 500, attackMode: 0,
+        name: bt,
+      };
+    } else {
+      const types = cfg.enemies;
+      const cols = Math.min(9, Math.ceil(Math.sqrt(types.length) * 1.5));
+      const rows = Math.ceil(types.length / cols);
+      const ew = W * 0.07;
+      const eh = ew * 0.75;
+      const gapX = ew * 0.5;
+      const gapY = eh * 0.6;
+      const totalW = cols * ew + (cols - 1) * gapX;
+      const startX = (W - totalW) / 2;
+      const startY = 60;
+      let idx = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (idx >= types.length) break;
+          const typeId = types[idx++];
+          enemies.push(makeEnemy(typeId, startX + c * (ew + gapX), startY + r * (eh + gapY), ew, eh));
+        }
+      }
+    }
+    waveEl.textContent = wave;
+  }
+
+  // ==================== 武器 ====================
+  function shoot() {
+    const w = WEAPON_TYPES[weapon];
+    const cx = ship.x + ship.w / 2;
+    switch (weapon) {
+      case 'blaster': bullets.push({ x: cx - 2, y: ship.y, vy: -7, w: 4, h: 12, damage: w.damage }); break;
+      case 'spread':
+        bullets.push({ x: cx - 2, y: ship.y, vy: -6.5, w: 3, h: 11, damage: w.damage, vx: 0 });
+        bullets.push({ x: cx - 2, y: ship.y, vy: -5.5, w: 3, h: 11, damage: w.damage, vx: -1.8 });
+        bullets.push({ x: cx - 2, y: ship.y, vy: -5.5, w: 3, h: 11, damage: w.damage, vx: 1.8 });
+        break;
+      case 'laser': bullets.push({ x: cx - 3, y: ship.y, vy: -9, w: 6, h: 18, damage: w.damage }); break;
+      case 'plasma': bullets.push({ x: cx - 4, y: ship.y, vy: -8, w: 8, h: 20, damage: w.damage }); break;
+      case 'railgun': bullets.push({ x: cx - 5, y: ship.y, vy: -11, w: 10, h: 26, damage: w.damage }); break;
+      case 'rapid': bullets.push({ x: cx - 2, y: ship.y, vy: -7, w: 3, h: 10, damage: w.damage }); break;
+      case 'vortex': bullets.push({ x: cx - 4, y: ship.y, vy: -6, w: 8, h: 16, damage: w.damage }); break;
+      case 'nova': bullets.push({ x: cx - 5, y: ship.y, vy: -8, w: 10, h: 22, damage: w.damage }); break;
+    }
+    playSound('shoot');
+  }
+
+  // ==================== 道具 ====================
+  function dropPowerup(x, y) {
+    if (Math.random() > 0.2) return;
+    const types = ['weapon', 'life', 'shield', 'bomb'];
+    const weights = [0.35, 0.25, 0.2, 0.2];
+    let r = Math.random(), acc = 0, type = 'life';
+    for (let i = 0; i < types.length; i++) {
+      acc += weights[i];
+      if (r <= acc) { type = types[i]; break; }
+    }
+    powerups.push({ x, y, vy: 1.6, type, w: 18, h: 18 });
+  }
+
+  function applyPowerup(p) {
+    playSound('powerup');
+    switch (p.type) {
+      case 'weapon': {
+        const idx = WEAPON_ORDER.indexOf(weapon);
+        weapon = WEAPON_ORDER[(idx + 1) % WEAPON_ORDER.length];
+        weaponsSeen[weapon] = true;
+        if (Object.keys(weaponsSeen).length >= WEAPON_ORDER.length) unlockAchievement('all_weapons');
+        if (weapon === 'nova') unlockAchievement('weapon_nova');
+        if (weapon === WEAPON_ORDER[WEAPON_ORDER.length - 1]) unlockAchievement('full_upgrade');
+        showToast('武器：' + WEAPON_TYPES[weapon].name);
+        break;
+      }
+      case 'life': lives = Math.min(5, lives + 1); updateHud(); break;
+      case 'shield':
+        shield = Math.min(3, shield + 1);
+        if (shield >= 3) unlockAchievement('shield_3');
+        updateHud();
+        break;
+      case 'bomb':
+        let cleared = 0;
+        for (const e of enemies) {
+          score += Math.round(ENEMY_TYPES[e.typeId].score * eventScoreMul);
+          spawnParticles(e.x + e.w / 2, e.y + e.h / 2, ENEMY_TYPES[e.typeId].color, 6);
+          killsThisGame++;
+          cleared++;
+        }
+        if (boss) { boss.hp -= 15; spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ef4444', 25); }
+        if (cleared >= 5) unlockAchievement('bomb_clear');
+        enemies = [];
+        enemyBullets = [];
+        updateHud();
+        shake = 12;
+        playSound('explode');
+        break;
+    }
+  }
+
+  // ==================== 主逻辑 ====================
+  function resetGame() {
+    score = 0; lives = 3; shield = 0; wave = 1;
+    weapon = 'blaster'; killsThisGame = 0; weaponsSeen = { blaster: true };
+    bullets = []; enemies = []; enemyBullets = []; powerups = []; particles = []; boss = null;
+    shake = 0; shootCooldown = 0; ship.invincible = 0; shipVX = 0;
+    eventTimer = EVENT_INTERVAL; activeEvent = null; eventTimeLeft = 0; meteors = [];
+    updateHud();
+    spawnWave();
+    ship.x = (W - ship.w) / 2;
+  }
+
+  function startGame() {
+    resetGame();
+    state = STATE.PLAYING;
+    overlay.classList.add('hidden');
+    pauseBtn.classList.add('show');
+    codex.classList.remove('show');
+  }
+
+  function togglePause() {
+    if (state === STATE.PLAYING) {
+      state = STATE.PAUSED;
+      overlay.classList.remove('hidden');
+      overlay.querySelector('h2').textContent = '已暂停';
+      overlay.querySelector('#diffRow').style.display = 'none';
+      overlay.querySelector('#overlayBest').style.display = 'none';
+      codexBtn.style.display = 'none';
+      overlay.querySelector('.menu-logo').style.display = 'none';
+      startBtn.textContent = '继续游戏';
+    } else if (state === STATE.PAUSED) {
+      state = STATE.PLAYING;
+      overlay.classList.add('hidden');
+    }
+  }
+
+  function gameOver() {
+    state = STATE.OVER;
+    playSound('gameover');
+    if (score > best) {
+      best = score;
+      localStorage.setItem(BEST_KEY, String(best));
+    }
+    overlay.classList.remove('hidden');
+    overlay.querySelector('h2').textContent = '游戏结束';
+    overlay.querySelector('#diffRow').style.display = 'flex';
+    overlay.querySelector('#overlayBest').style.display = '';
+    overlay.querySelector('#overlayBest').textContent = '历史最佳 ' + best;
+    overlay.querySelector('.menu-logo').style.display = '';
+    codexBtn.style.display = '';
+    startBtn.textContent = '再来一局';
+    overlay.querySelector('p:first-of-type').innerHTML =
+      '最终得分<br><b style="font-size:34px;color:#3b82f6">' + score + '</b><br>' +
+      '<span style="color:var(--muted)">第 ' + wave + ' 波 · 击落 ' + killsThisGame + ' 个</span>';
+    bestEl.textContent = best;
+    pauseBtn.classList.remove('show');
+  }
+
+  function hitShip() {
+    if (ship.invincible > 0) return;
+    // 护盾力场事件：无敌
+    if (activeEvent && activeEvent.id === 'shield') return;
+    if (shield > 0) {
+      shield--;
+      ship.invincible = 60;
+      updateHud();
+      spawnParticles(ship.x + ship.w / 2, ship.y + ship.h / 2, '#06b6d4', 10);
+      return;
+    }
+    lives--;
+    ship.invincible = 90;
+    updateHud();
+    spawnParticles(ship.x + ship.w / 2, ship.y + ship.h / 2, '#3b82f6', 14);
+    shake = 8;
+    playSound('hurt');
+    if (lives <= 0) gameOver();
+  }
+
+  function update(dt) {
+    if (state !== STATE.PLAYING) return;
+    if (ship.invincible > 0) ship.invincible--;
+
+    // ===== 突发事件计时 =====
+    if (activeEvent) {
+      eventTimeLeft -= dt;
+      if (eventTimeLeft <= 0) endEvent();
+    } else {
+      eventTimer -= dt;
+      if (eventTimer <= 0) {
+        triggerEvent();
+        eventTimer = EVENT_INTERVAL;
+      }
+    }
+
+    // ===== 事件效果 =====
+    let scoreMultiplier = 1;
+    let enemySpeedMul = 1;
+    let fireRateMul = 1;
+    if (activeEvent) {
+      switch (activeEvent.id) {
+        case 'firepower': fireRateMul = 0.5; break;   // 射速翻倍
+        case 'double':    scoreMultiplier = 2; break;
+        case 'frenzy':    enemySpeedMul = 2; break;   // 敌人加速
+        case 'slowmo':    enemySpeedMul = 0.5; break; // 敌人减速
+        case 'vortex': {
+          // 黑洞引力：敌人向屏幕中央靠拢
+          const cx = W / 2, cy = H / 2;
+          for (const e of enemies) {
+            e.x += (cx - (e.x + e.w / 2)) * 0.02;
+            e.y += (cy - (e.y + e.h / 2)) * 0.02;
+          }
+          break;
+        }
+        case 'meteor': {
+          // 流星雨更新
+          for (const m of meteors) { m.y += m.vy; }
+          meteors = meteors.filter(m => m.y < H + 30);
+          if (Math.random() < 0.15) {
+            meteors.push({ x: Math.random() * W, y: -20, vy: 3 + Math.random() * 3, r: 6 + Math.random() * 6 });
+          }
+          // 流星撞玩家
+          for (const m of meteors) {
+            if (m.x > ship.x && m.x < ship.x + ship.w && m.y > ship.y && m.y < ship.y + ship.h) {
+              m.y = H + 100;
+              hitShip();
+              if (state === STATE.OVER) return;
+            }
+          }
+          meteors = meteors.filter(m => m.y < H + 30);
+          break;
+        }
+      }
+    }
+    eventScoreMul = scoreMultiplier;
+
+    // ===== 键盘平滑移动 =====
+    const MOVE_ACCEL = 0.9;      // 加速度
+    const MOVE_MAX = 0.55;       // 最大速度（px/ms）
+    const MOVE_FRICTION = 0.82;  // 松键后摩擦减速
+    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (dir !== 0) {
+      shipVX += dir * MOVE_ACCEL * dt;
+      shipVX = Math.max(-MOVE_MAX, Math.min(MOVE_MAX, shipVX));
+    } else {
+      shipVX *= MOVE_FRICTION;
+      if (Math.abs(shipVX) < 0.01) shipVX = 0;
+    }
+    ship.x += shipVX * dt;
+    if (ship.x < 0) { ship.x = 0; shipVX = 0; }
+    if (ship.x > W - ship.w) { ship.x = W - ship.w; shipVX = 0; }
+
+    shootCooldown -= dt;
+    if (shootCooldown <= 0) {
+      shootCooldown = WEAPON_TYPES[weapon].fireRate * fireRateMul;
+      shoot();
+    }
+
+    for (const b of bullets) { b.y += b.vy; if (b.vx) b.x += b.vx; }
+    bullets = bullets.filter(b => b.y + b.h > 0 && b.x > -20 && b.x < W + 20);
+
+    let hitEdge = false;
+    for (const e of enemies) {
+      const t = ENEMY_TYPES[e.typeId];
+      if (t.behavior === 'sway') { e.y += Math.sin(e.phase) * 0.8; e.phase += 0.05; }
+      if (t.behavior === 'dive') {
+        if (!e.diveTarget) e.diveTarget = ship.x + ship.w / 2;
+        const dx = e.diveTarget - (e.x + e.w / 2);
+        e.x += Math.sign(dx) * e.speed * 2.5 * enemySpeedMul;
+        e.y += e.speed * 0.8 * enemySpeedMul;
+      } else {
+        e.x += e.dir * e.speed * (1 + wave * 0.05) * enemySpeedMul;
+      }
+      if (e.x < 10 || e.x + e.w > W - 10) hitEdge = true;
+    }
+    if (hitEdge) {
+      for (const e of enemies) { if (ENEMY_TYPES[e.typeId].behavior !== 'dive') { e.dir = -e.dir; e.y += 10; } }
+    }
+
+    for (const e of enemies) {
+      const t = ENEMY_TYPES[e.typeId];
+      e.shootTimer -= dt;
+      if (e.shootTimer <= 0) {
+        e.shootTimer = Math.max(400, (1600 + Math.random() * 1600) * DIFF[difficulty].fireMul - wave * 50);
+        if (t.behavior === 'aim') {
+          const dx = (ship.x + ship.w / 2) - (e.x + e.w / 2);
+          const dy = ship.y - e.y;
+          const len = Math.sqrt(dx * dx + dy * dy) || 1;
+          enemyBullets.push({ x: e.x + e.w / 2 - 2, y: e.y + e.h, vx: dx / len * 3.2, vy: dy / len * 3.2, w: 4, h: 8 });
+        } else if (Math.random() < 0.5) {
+          enemyBullets.push({ x: e.x + e.w / 2 - 2, y: e.y + e.h, vx: 0, vy: 3 + wave * 0.15, w: 4, h: 10 });
+        }
+      }
+    }
+
+    if (boss) {
+      boss.x += boss.dir * 2;
+      if (boss.x < 10 || boss.x + boss.w > W - 10) boss.dir = -boss.dir;
+      boss.attackTimer -= dt;
+      if (boss.attackTimer <= 0) {
+        boss.attackMode = (boss.attackMode + 1) % 2;
+        if (boss.attackMode === 0) {
+          boss.attackTimer = 1200;
+          for (let i = -4; i <= 4; i++) {
+            enemyBullets.push({ x: boss.x + boss.w / 2, y: boss.y + boss.h, vx: i * 0.7, vy: 3.5, w: 5, h: 10 });
+          }
+        } else {
+          boss.attackTimer = 500;
+          const dx = (ship.x + ship.w / 2) - (boss.x + boss.w / 2);
+          const dy = ship.y - boss.y;
+          const len = Math.sqrt(dx * dx + dy * dy) || 1;
+          enemyBullets.push({ x: boss.x + boss.w / 2, y: boss.y + boss.h, vx: dx / len * 4.5, vy: dy / len * 4.5, w: 5, h: 10 });
+        }
+      }
+    }
+
+    for (const b of enemyBullets) { b.x += b.vx; b.y += b.vy; }
+    enemyBullets = enemyBullets.filter(b => b.y < H + 20 && b.y > -20 && b.x > -20 && b.x < W + 20);
+
+    for (const b of bullets) {
+      if (b.y < -100) continue;
+      for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        if (b.x < e.x + e.w && b.x + b.w > e.x && b.y < e.y + e.h && b.y + b.h > e.y) {
+          e.hp -= b.damage;
+          b.y = -100;
+          if (e.hp <= 0) {
+            killsThisGame++;
+            score += Math.round(ENEMY_TYPES[e.typeId].score * eventScoreMul);
+            updateHud();
+            spawnParticles(e.x + e.w / 2, e.y + e.h / 2, ENEMY_TYPES[e.typeId].color, 8);
+            dropPowerup(e.x + e.w / 2, e.y);
+            playSound('explode');
+            unlockAchievement('first_blood');
+            if (killsThisGame >= 10) unlockAchievement('kills_10');
+            if (killsThisGame >= 30) unlockAchievement('kills_30');
+            if (killsThisGame >= 50) unlockAchievement('kills_50');
+            if (killsThisGame >= 100) unlockAchievement('kills_100');
+            if (score >= 500) unlockAchievement('score_500');
+            if (score >= 1000) unlockAchievement('score_1000');
+            if (score >= 2000) unlockAchievement('score_2000');
+            if (score >= 5000) unlockAchievement('score_5000');
+            if (e.typeId === 'tank') unlockAchievement('kill_tank');
+            if (e.typeId === 'leviathan') unlockAchievement('kill_leviathan');
+          } else {
+            playSound('hit');
+          }
+          break;
+        }
+      }
+      if (boss && b.y > -100 && b.x < boss.x + boss.w && b.x + b.w > boss.x && b.y < boss.y + boss.h && b.y + b.h > boss.y) {
+        boss.hp -= b.damage;
+        b.y = -100;
+        if (boss.hp <= 0) {
+          score += Math.round(200 * (wave / 5) * eventScoreMul);
+          updateHud();
+          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ef4444', 40);
+          boss = null;
+          playSound('bossExplode');
+          unlockAchievement('boss_1');
+          const bossKills = (achievements.boss_1 ? 1 : 0) + (achievements.boss_3 ? 2 : 0);
+          if (bossKills >= 3) unlockAchievement('boss_3');
+          shake = 15;
+        } else {
+          playSound('hit');
+        }
+      }
+    }
+    bullets = bullets.filter(b => b.y > -50);
+    enemies = enemies.filter(e => e.hp > 0);
+
+    for (const e of enemies) {
+      if (e.y + e.h >= ship.y) { gameOver(); return; }
+    }
+
+    for (const b of enemyBullets) {
+      if (b.x < ship.x + ship.w && b.x + b.w > ship.x && b.y < ship.y + ship.h && b.y + b.h > ship.y) {
+        b.y = H + 100;
+        hitShip();
+        if (state === STATE.OVER) return;
+      }
+    }
+    enemyBullets = enemyBullets.filter(b => b.y < H);
+
+    for (const p of powerups) p.y += p.vy;
+    powerups = powerups.filter(p => p.y < H + 30);
+    for (const p of powerups) {
+      if (p.x < ship.x + ship.w && p.x + p.w > ship.x && p.y < ship.y + ship.h && p.y + p.h > ship.y) {
+        applyPowerup(p);
+        p.y = H + 100;
+      }
+    }
+    powerups = powerups.filter(p => p.y < H + 30);
+
+    for (const pt of particles) { pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.03; }
+    particles = particles.filter(p => p.life > 0);
+
+    if (shake > 0) shake *= 0.9;
+
+    if (enemies.length === 0 && !boss) {
+      wave++;
+      score += Math.round(50 * wave * eventScoreMul);
+      updateHud();
+      if (wave >= 5) unlockAchievement('wave_5');
+      if (wave >= 10) unlockAchievement('wave_10');
+      if (wave >= 15) unlockAchievement('wave_15');
+      if (wave >= 20) unlockAchievement('wave_20');
+      spawnWave();
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // 星空背景
+    const starfield = IMAGES.starfield;
+    if (starfield && starfield.complete && starfield.naturalWidth > 0) {
+      ctx.drawImage(starfield, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#f5f6f8';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    let ox = 0, oy = 0;
+    if (shake > 0.5) { ox = (Math.random() - 0.5) * shake; oy = (Math.random() - 0.5) * shake; }
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // BOSS
+    if (boss) {
+      ctx.fillStyle = '#ef4444';
+      roundRect(boss.x, boss.y, boss.w, boss.h, 8);
+      ctx.fill();
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(W * 0.2, 20, W * 0.6, 8);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(W * 0.2, 20, W * 0.6 * Math.max(0, boss.hp / boss.maxHp), 8);
+      ctx.strokeStyle = '#d1d5db';
+      ctx.strokeRect(W * 0.2, 20, W * 0.6, 8);
+      ctx.fillStyle = '#9aa0a6';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(boss.name, W / 2, 42);
+    }
+
+    // 敌人（用 SVG 贴图）
+    for (const e of enemies) {
+      const img = IMAGES['enemy_' + e.typeId];
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, e.x, e.y, e.w, e.h);
+      } else {
+        ctx.fillStyle = ENEMY_TYPES[e.typeId].color;
+        roundRect(e.x, e.y, e.w, e.h, 4);
+        ctx.fill();
+      }
+      if (e.maxHp > 1) {
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillRect(e.x, e.y - 6, e.w, 3);
+        ctx.fillStyle = ENEMY_TYPES[e.typeId].color;
+        ctx.fillRect(e.x, e.y - 6, e.w * (e.hp / e.maxHp), 3);
+      }
+    }
+
+    // 玩家子弹
+    for (const b of bullets) {
+      ctx.fillStyle = WEAPON_TYPES[weapon].color;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+
+    // 敌方子弹
+    ctx.fillStyle = '#ef4444';
+    for (const b of enemyBullets) ctx.fillRect(b.x, b.y, b.w, b.h);
+
+    // 道具（用 SVG 贴图）
+    for (const p of powerups) {
+      const img = IMAGES['powerup_' + p.type];
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, p.x, p.y, p.w, p.h);
+      } else {
+        ctx.fillStyle = POWERUP_TYPES[p.type].color;
+        ctx.beginPath();
+        ctx.arc(p.x + p.w / 2, p.y + p.h / 2, p.w / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 飞船（用 SVG 贴图）
+    const shipImg = IMAGES.ship;
+    if (ship.invincible === 0 || Math.floor(ship.invincible / 4) % 2 === 0) {
+      if (shipImg && shipImg.complete && shipImg.naturalWidth > 0) {
+        ctx.drawImage(shipImg, ship.x, ship.y, ship.w, ship.h);
+      } else {
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.moveTo(ship.x + ship.w / 2, ship.y);
+        ctx.lineTo(ship.x + ship.w, ship.y + ship.h);
+        ctx.lineTo(ship.x + ship.w * 0.5, ship.y + ship.h * 0.7);
+        ctx.lineTo(ship.x, ship.y + ship.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    if (shield > 0) {
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ship.x + ship.w / 2, ship.y + ship.h / 2, ship.w * 0.75, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 粒子
+    for (const pt of particles) {
+      ctx.globalAlpha = pt.life;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 流星雨
+    if (activeEvent && activeEvent.id === 'meteor') {
+      for (const m of meteors) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+        // 流星尾迹
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y - m.r * 2, m.r * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+
+    // 事件横幅（不随震动）
+    if (activeEvent) {
+      const bannerW = 260, bannerH = 40;
+      const bx = (W - bannerW) / 2, by = 60;
+      ctx.fillStyle = activeEvent.good ? '#10b981' : '#ef4444';
+      roundRect(bx, by, bannerW, bannerH, 20);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(activeEvent.icon + ' ' + activeEvent.name + ' ' + Math.ceil(eventTimeLeft / 1000) + 's', bx + bannerW / 2, by + bannerH / 2);
+    }
+
+    // 武器指示
+    ctx.fillStyle = '#9aa0a6';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('武器：' + WEAPON_TYPES[weapon].name, 10, 8);
+  }
+
+  // ==================== 图鉴渲染 ====================
+  function renderCodex() {
+    const enemyDiv = document.getElementById('enemyCodex');
+    enemyDiv.innerHTML = Object.values(ENEMY_TYPES).map(t => `
+      <div class="codex-card">
+        <div class="icon" style="background:${t.color}">${t.name[0]}</div>
+        <div class="info"><div class="name">${t.name}</div><div class="desc">${t.desc}</div></div>
+        <div class="stat">HP ${t.hp} · 分 ${t.score}</div>
+      </div>`).join('');
+
+    const weaponDiv = document.getElementById('weaponCodex');
+    weaponDiv.innerHTML = WEAPON_ORDER.map(id => {
+      const w = WEAPON_TYPES[id];
+      return `
+      <div class="codex-card">
+        <div class="icon" style="background:${w.color}">${w.label}</div>
+        <div class="info"><div class="name">${w.name}</div><div class="desc">${w.desc}</div></div>
+        <div class="stat">伤害 ${w.damage} · 射速 ${w.fireRate}ms</div>
+      </div>`;
+    }).join('');
+
+    const powerupDiv = document.getElementById('powerupCodex');
+    powerupDiv.innerHTML = Object.values(POWERUP_TYPES).map(p => `
+      <div class="codex-card">
+        <div class="icon" style="background:${p.color}">${p.label}</div>
+        <div class="info"><div class="name">${p.name}</div><div class="desc">${p.desc}</div></div>
+      </div>`).join('');
+
+    const achDiv = document.getElementById('achCodex');
+    achDiv.innerHTML = ACHIEVEMENTS.map(a => {
+      const earned = achievements[a.key];
+      return `
+      <div class="ach-item ${earned ? '' : 'locked'}">
+        <div>${earned ? '✅' : '🔒'}</div>
+        <div><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div></div>
+      </div>`;
+    }).join('');
+  }
+
+  // ==================== 输入 ====================
+  function setShipX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    let x = clientX - rect.left - ship.w / 2;
+    x = Math.max(0, Math.min(W - ship.w, x));
+    ship.x = x;
+    shipVX = 0;  // 触摸/鼠标接管时，清掉键盘速度，避免打架
+  }
+  let pointerId = null;
+  canvas.addEventListener('pointerdown', e => {
+    pointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    setShipX(e.clientX);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (pointerId === e.pointerId) setShipX(e.clientX);
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (pointerId === e.pointerId) pointerId = null;
+  });
+  const keys = { left: false, right: false };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { togglePause(); return; }
+    if (e.key === 'ArrowLeft') { keys.left = true; e.preventDefault(); }
+    if (e.key === 'ArrowRight') { keys.right = true; e.preventDefault(); }
+  });
+  document.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft') keys.left = false;
+    if (e.key === 'ArrowRight') keys.right = false;
+  });
+
+  startBtn.addEventListener('click', () => {
+    ensureAudio();
+    if (state === STATE.PAUSED) { togglePause(); return; }
+    startGame();
+  });
+  pauseBtn.addEventListener('click', togglePause);
+  codexBtn.addEventListener('click', () => { renderCodex(); codex.classList.add('show'); });
+  codexClose.addEventListener('click', () => codex.classList.remove('show'));
+
+  diffRow.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      diffRow.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      difficulty = btn.dataset.diff;
+    });
+  });
+
+  window.addEventListener('resize', () => { resize(); });
+
+  // ==================== 加载流程 ====================
+  let lastTime = 0;
+  function loop(ts) {
+    const dt = lastTime ? Math.min(50, ts - lastTime) : 16;
+    lastTime = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function startLoading() {
+    // 模拟加载进度
+    let progress = 0;
+    const assets = Object.keys(IMAGES).length;
+    const tick = () => {
+      const loaded = Object.values(IMAGES).filter(img => img.complete && img.naturalWidth > 0).length;
+      const pct = Math.min(100, Math.round((loaded / Math.max(1, assets)) * 100));
+      progressBar.style.width = pct + '%';
+      if (pct >= 100 || progress >= 95) {
+        progressBar.style.width = '100%';
+        setTimeout(() => loading.classList.add('hidden'), 400);
+      } else {
+        progress = pct;
+        requestAnimationFrame(tick);
+      }
+    };
+    // 兜底：2 秒后无论如何进入
+    setTimeout(() => { if (!loading.classList.contains('hidden')) loading.classList.add('hidden'); }, 2500);
+    requestAnimationFrame(tick);
+  }
+
+  // 初始化
+  bestEl.textContent = best;
+  overlayBestEl.textContent = '历史最佳 ' + best;
+  resize();
+  preloadAssets();
+  spawnWave();
+  startLoading();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

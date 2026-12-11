@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>光阵追击 · Light Chase</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #f5f6f8;
+    --text: #1a1a1a;
+    --muted: #9aa0a6;
+    --accent: #3b82f6;
+    --accent2: #3b82f6;
+    --hot: #ef4444;
+    --gold: #f59e0b;
+    --line: #e5e7eb;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    cursor: default;
+  }
+  #wrap {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    position: relative;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+  }
+  header h1 {
+    font-size: 26px;
+    letter-spacing: 2px;
+    color: var(--text);
+    font-weight: 800;
+  }
+  .stats {
+    display: flex;
+    gap: 36px;
+    font-size: 20px;
+  }
+  .stats span { color: var(--muted); }
+  .stats b { color: var(--text); font-weight: 800; font-size: 26px; }
+  #combo { color: var(--accent) !important; }
+  #board-wrap {
+    position: relative;
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    overflow: hidden;
+    min-height: 0;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    text-align: center;
+    padding: 30px;
+    background: rgba(255,255,255,.94);
+    z-index: 10;
+  }
+  #overlay.hidden { display: none; }
+  #overlay h2 { font-size: 46px; color: var(--text); }
+  #overlay p { color: var(--muted); font-size: 22px; line-height: 1.7; max-width: 620px; }
+  .btn {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 28px;
+    font-weight: 800;
+    padding: 20px 60px;
+    border-radius: 12px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: transform .08s ease;
+  }
+  .btn:active { transform: scale(.96); }
+  #overlayBest { color: var(--accent); font-weight: 800; }
+
+  /* 连击爆发特效文字 */
+  #burst {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    font-size: 90px;
+    font-weight: 900;
+    color: var(--accent);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 5;
+  }
+  #burst.pop {
+    animation: burst .55s ease-out forwards;
+  }
+  @keyframes burst {
+    0% { transform: translate(-50%,-50%) scale(.3); opacity: 0; }
+    20% { transform: translate(-50%,-50%) scale(1.1); opacity: 1; }
+    60% { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(1.4); opacity: 0; }
+  }
+  .back-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 15px;
+    color: var(--text);
+    text-decoration: none;
+    padding: 5px 10px;
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    transition: background .12s ease;
+  }
+  .back-btn:hover { background: var(--panel, #f7f8fa); }
+  .back-btn:active { transform: scale(.96); }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand .logo { display: block; }
+  footer.design-by {
+    padding: 8px 0 2px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: .5px;
+  }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <header>
+      <div class="brand">
+        <a class="back-btn" href="index.html">← 返回</a>
+        <svg class="logo" viewBox="0 0 240 240" width="28" height="28">
+          <defs>
+            <linearGradient id="hcGrad" gradientUnits="userSpaceOnUse" x1="24" y1="16" x2="216" y2="232">
+              <stop offset="0" stop-color="#33c6ff"/>
+              <stop offset="0.5" stop-color="#0090ff"/>
+              <stop offset="1" stop-color="#0066ff"/>
+            </linearGradient>
+          </defs>
+          <path d="M 200 80 V 76 A 36 36 0 0 0 164 40 H 76 A 36 36 0 0 0 40 76 V 164 A 36 36 0 0 0 76 200 H 164 A 36 36 0 0 0 200 164 V 160" stroke="url(#hcGrad)" stroke-width="32" fill="none"/>
+          <g stroke="#1a1a1a" stroke-width="19" stroke-linecap="round">
+            <path d="M 90 90 V 150"/>
+            <path d="M 150 90 V 150"/>
+            <path d="M 90 120 H 150"/>
+          </g>
+        </svg>
+        <h1>光阵追击</h1>
+      </div>
+      <div class="stats">
+        <span>分数 <b id="score">0</b></span>
+        <span>连击 <b id="combo">0</b></span>
+        <span>最佳 <b id="best">0</b></span>
+        <span>时间 <b id="time">30</b>s</span>
+      </div>
+    </header>
+
+    <div id="board-wrap">
+      <canvas id="game"></canvas>
+      <div id="burst"></div>
+      <div id="overlay">
+        <h2>光阵追击</h2>
+        <p>光点会随机亮起，<br>用最快的速度<b style="color:var(--accent)">点中它</b>！</p>
+        <p style="color:var(--muted)">点中越快分越高 · 连击越多越炫 · 追不上光点就输了</p>
+        <button class="btn" id="startBtn">开始游戏</button>
+        <p id="overlayBest"></p>
+      </div>
+    </div>
+    <footer class="design-by">Design by Gao engineer</footer>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('board-wrap');
+  const overlay = document.getElementById('overlay');
+  const burstEl = document.getElementById('burst');
+  const scoreEl = document.getElementById('score');
+  const comboEl = document.getElementById('combo');
+  const bestEl = document.getElementById('best');
+  const overlayBestEl = document.getElementById('overlayBest');
+  const timeEl = document.getElementById('time');
+  const startBtn = document.getElementById('startBtn');
+
+  const BEST_KEY = 'light_chase_best';
+  const DURATION = 30;      // 一局 30 秒
+  let best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+  bestEl.textContent = best;
+  overlayBestEl.textContent = '历史最佳 ' + best;
+
+  let W = 0, H = 0, DPR = 1;
+  let running = false;
+  let score = 0, combo = 0, maxCombo = 0;
+  let timeLeft = DURATION;
+  let timerId = null;
+
+  // 网格
+  const COLS = 6, ROWS = 5;
+  let cells = [];      // {x,y,w,h,cx,cy}
+  let targetIdx = -1;
+  let targetDeadline = 0;  // 时间戳，超时未点扣分
+
+  // 光点生命周期参数（随分数加快）
+  let lightLifetime = 1100;  // 光点停留毫秒
+
+  function resize() {
+    const rect = wrap.getBoundingClientRect();
+    DPR = window.devicePixelRatio || 1;
+    W = rect.width;
+    H = rect.height;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildCells();
+  }
+
+  function buildCells() {
+    cells = [];
+    const gap = 14;
+    const pad = 20;
+    const cw = (W - pad * 2 - gap * (COLS - 1)) / COLS;
+    const ch = (H - pad * 2 - gap * (ROWS - 1)) / ROWS;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = pad + c * (cw + gap);
+        const y = pad + r * (ch + gap);
+        cells.push({ x, y, w: cw, h: ch, cx: x + cw / 2, cy: y + ch / 2 });
+      }
+    }
+  }
+
+  function pickTarget() {
+    let idx;
+    do { idx = Math.floor(Math.random() * cells.length); }
+    while (idx === targetIdx && cells.length > 1);
+    targetIdx = idx;
+    targetDeadline = performance.now() + lightLifetime;
+  }
+
+  function startGame() {
+    score = 0;
+    combo = 0;
+    maxCombo = 0;
+    timeLeft = DURATION;
+    lightLifetime = 1100;
+    updateHud();
+    pickTarget();
+    running = true;
+    overlay.classList.add('hidden');
+    // 倒计时
+    clearInterval(timerId);
+    timerId = setInterval(() => {
+      timeLeft--;
+      timeEl.textContent = Math.max(0, timeLeft);
+      if (timeLeft <= 0) gameOver();
+    }, 1000);
+  }
+
+  function gameOver() {
+    running = false;
+    clearInterval(timerId);
+    if (score > best) {
+      best = score;
+      localStorage.setItem(BEST_KEY, String(best));
+    }
+    overlay.querySelector('h2').textContent = '时间到！';
+    overlay.querySelector('p').innerHTML =
+      '最终得分<br><b style="font-size:70px;color:var(--gold)">' + score + '</b>' +
+      '<br><span style="color:var(--muted)">最高连击 ' + maxCombo + ' 连</span>';
+    startBtn.textContent = '再来一局';
+    bestEl.textContent = best;
+    overlayBestEl.textContent = '历史最佳 ' + best;
+    overlay.classList.remove('hidden');
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    comboEl.textContent = combo;
+  }
+
+  function showBurst(text) {
+    burstEl.textContent = text;
+    burstEl.classList.remove('pop');
+    void burstEl.offsetWidth; // 重启动画
+    burstEl.classList.add('pop');
+  }
+
+  // 连击颜色主题
+  function comboColor() {
+    if (combo >= 10) return '#ef4444';
+    if (combo >= 6) return '#f97316';
+    if (combo >= 3) return '#f59e0b';
+    return '#3b82f6';
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // 网格背景格
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      const isTarget = (i === targetIdx);
+      if (isTarget) {
+        // 目标格：实心色块 + 中心白点
+        const c = comboColor();
+        ctx.fillStyle = c;
+        roundRect(cell.x, cell.y, cell.w, cell.h, 16);
+        ctx.fill();
+        // 中心点
+        const pulse = 0.8 + Math.sin(performance.now() / 120) * 0.2;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cell.cx, cell.cy, Math.min(cell.w, cell.h) * 0.22 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        roundRect(cell.x, cell.y, cell.w, cell.h, 16);
+        ctx.fill();
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1.5;
+        roundRect(cell.x, cell.y, cell.w, cell.h, 16);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function loop() {
+    if (running) {
+      // 光点超时未点 → 扣分、断连击
+      if (performance.now() > targetDeadline) {
+        combo = 0;
+        score = Math.max(0, score - 5);
+        updateHud();
+        pickTarget();
+      }
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // 点击命中判定
+  function handleTap(clientX, clientY) {
+    if (!running) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    // 找到被点的格子
+    let hitIdx = -1;
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      if (x >= cell.x && x <= cell.x + cell.w && y >= cell.y && y <= cell.y + cell.h) {
+        hitIdx = i;
+        break;
+      }
+    }
+    if (hitIdx === -1) return;
+
+    if (hitIdx === targetIdx) {
+      // 命中：越快分越高
+      const elapsed = performance.now() - (targetDeadline - lightLifetime);
+      const speedRatio = 1 - (elapsed / lightLifetime);
+      const gain = Math.round(10 + speedRatio * 20);
+      combo++;
+      maxCombo = Math.max(maxCombo, combo);
+      score += gain + combo; // 连击加成
+      updateHud();
+      if (combo >= 3 && combo % 3 === 0) {
+        showBurst('+' + (gain + combo));
+      }
+      // 加速：分数越高光点越快
+      lightLifetime = Math.max(380, 1100 - score * 2.5);
+      pickTarget();
+    } else {
+      // 点空：断连击
+      combo = 0;
+      updateHud();
+    }
+  }
+
+  let pointerId = null;
+  canvas.addEventListener('pointerdown', e => {
+    pointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    handleTap(e.clientX, e.clientY);
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (pointerId === e.pointerId) pointerId = null;
+  });
+
+  startBtn.addEventListener('click', startGame);
+
+  window.addEventListener('resize', resize);
+
+  resize();
+  loop();
+})();
+</script>
+</body>
+</html>

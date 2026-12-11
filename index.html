@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>游戏中心 · Game Hub</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #f7f8fa;
+    --border: #e5e7eb;
+    --text: #1a1a1a;
+    --muted: #9aa0a6;
+    --accent: #0090ff;
+    --red: #ef4444;
+    --orange: #f59e0b;
+    --violet: #8b5cf6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 20px 20px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* 顶部品牌区 */
+  .hero {
+    text-align: center;
+    margin-bottom: 44px;
+  }
+  .hero .logo {
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 16px;
+    display: block;
+    animation: float 3.5s ease-in-out infinite;
+  }
+  .hero h1 {
+    font-size: 44px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #0090ff, #0066ff, #33c6ff, #0090ff);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shine 5s linear infinite;
+  }
+  .hero p {
+    color: var(--muted);
+    font-size: 16px;
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+
+  /* 卡片网格 */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 24px;
+    width: 100%;
+    max-width: 900px;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+    padding: 40px 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    cursor: pointer;
+    text-decoration: none;
+    color: var(--text);
+    position: relative;
+    overflow: hidden;
+    transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 4px;
+    background: var(--c);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .3s ease;
+  }
+  .card:hover::before { transform: scaleX(1); }
+  .card:hover {
+    transform: translateY(-6px);
+    border-color: var(--c);
+    box-shadow: 0 12px 28px rgba(0,0,0,.08);
+  }
+  .card:active { transform: scale(.97); }
+  .card .icon {
+    width: 76px;
+    height: 76px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    font-weight: 800;
+    color: #fff;
+    transition: transform .2s ease;
+  }
+  .card:hover .icon { transform: scale(1.08) rotate(-3deg); }
+  .card h2 { font-size: 22px; font-weight: 700; }
+  .card .tag {
+    font-size: 12px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    color: var(--c);
+    background: rgba(0,0,0,.04);
+    border: 1px solid var(--c);
+  }
+  .card p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .icon.brick { background: var(--red); }
+  .icon.chase { background: var(--orange); }
+  .icon.space { background: var(--violet); }
+  .card.brick { --c: var(--red); }
+  .card.chase { --c: var(--orange); }
+  .card.space { --c: var(--violet); }
+
+  footer.design-by {
+    margin-top: 48px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: .5px;
+  }
+  footer.design-by b {
+    font-weight: 700;
+    color: #0090ff;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  @keyframes shine {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+</style>
+</head>
+<body>
+  <div class="hero">
+    <svg class="logo" viewBox="0 0 240 240">
+      <defs>
+        <linearGradient id="hcGrad" gradientUnits="userSpaceOnUse" x1="24" y1="16" x2="216" y2="232">
+          <stop offset="0" stop-color="#33c6ff"/>
+          <stop offset="0.5" stop-color="#0090ff"/>
+          <stop offset="1" stop-color="#0066ff"/>
+        </linearGradient>
+      </defs>
+      <path d="M 200 80 V 76 A 36 36 0 0 0 164 40 H 76 A 36 36 0 0 0 40 76 V 164 A 36 36 0 0 0 76 200 H 164 A 36 36 0 0 0 200 164 V 160" stroke="url(#hcGrad)" stroke-width="32" fill="none"/>
+      <g stroke="#1a1a1a" stroke-width="19" stroke-linecap="round">
+        <path d="M 90 90 V 150"/>
+        <path d="M 150 90 V 150"/>
+        <path d="M 90 120 H 150"/>
+      </g>
+    </svg>
+    <h1>游戏中心</h1>
+    <p>三款零依赖网页小游戏 · 点开即玩</p>
+  </div>
+
+  <div class="grid">
+    <a class="card brick" href="brick.html">
+      <div class="icon brick">砖</div>
+      <h2>砖块粉碎机</h2>
+      <span class="tag">休闲 · 打砖块</span>
+      <p>移动挡板接住小球，砸碎砖块阵，连击加分，越砸越快</p>
+    </a>
+
+    <a class="card chase" href="light-chase.html">
+      <div class="icon chase">追</div>
+      <h2>光阵追击</h2>
+      <span class="tag">反应 · 大屏</span>
+      <p>光点随机亮起，追着点，越快分越高，连击越炫，30 秒冲刺</p>
+    </a>
+
+    <a class="card space" href="space-defense.html">
+      <div class="icon space">防</div>
+      <h2>太空防御</h2>
+      <span class="tag">射击 · 中型</span>
+      <p>多武器弹幕射击，16 敌人、20 关卡、BOSS 战、突发事件</p>
+    </a>
+  </div>
+
+  <footer class="design-by">Design by <b>Gao engineer</b></footer>
+</body>
+</html>
